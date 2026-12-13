@@ -1,1 +1,1 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","rewrites":[{"destination":"https://laundryku-api.onrender.com/api/:path*","source":"/api/:path*"},{"destination":"/index.html","source":"/(.*)"}]}
+{"$schema":"https://openapi.vercel.sh/vercel.json","rewrites":[{"destination":"https://laundryku-api-bvox.onrender.com/api/:path*","source":"/api/:path*"},{"destination":"/index.html","source":"/(.*)"}]}

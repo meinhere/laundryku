@@ -26,7 +26,7 @@ services:
       # lalu tempel hasilnya (diawali "base64:") di dashboard Render.
       - key: APP_KEY
         sync: false
-      # APP_URL diisi setelah service jadi, mis. https://laundryku-api.onrender.com
+      # APP_URL diisi setelah service jadi, mis. https://laundryku-api-bvox.onrender.com
       - key: APP_URL
         sync: false
       # Domain frontend Vercel, mis. https://laundryku.vercel.app

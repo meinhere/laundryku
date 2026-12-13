@@ -50,7 +50,7 @@ class DeployConfigTest extends TestCase
         $this->assertStringContainsString('key: DB_CONNECTION', $render);
 
         $destinations = array_column($vercel['rewrites'] ?? [], 'destination');
-        $this->assertContains('https://laundryku-api.onrender.com/api/:path*', $destinations);
+        $this->assertContains('https://laundryku-api-bvox.onrender.com/api/:path*', $destinations);
     }
 
     public function test_entrypoint_menjalankan_migrasi_dan_seed_bersyarat(): void

@@ -19,7 +19,7 @@ PostgreSQL di Neon, frontend di Vercel. Ikuti berurutan. Untuk server klien
    `render.yaml` membuat service `laundryku-api` (Docker, free, Singapore).
 2. Isi env yang `sync: false`:
    - `APP_KEY` — buat lokal: `php artisan key:generate --show`
-   - `APP_URL` — `https://laundryku-api.onrender.com` (setelah service jadi)
+   - `APP_URL` — `https://laundryku-api-bvox.onrender.com` (setelah service jadi)
    - `FRONTEND_URL` — domain Vercel, mis. `https://laundryku.vercel.app`
    - `DATABASE_URL` — string DIRECT Neon dari langkah 1 (config pgsql
      membaca `DATABASE_URL` langsung; dijaga test `DeployConfigTest`)
@@ -28,9 +28,9 @@ PostgreSQL di Neon, frontend di Vercel. Ikuti berurutan. Untuk server klien
 3. `SEED_DEMO=true` hanya untuk deploy pertama. Setelah data demo masuk dan
    login admin berhasil, ubah ke `false` lalu redeploy.
 4. Verifikasi live (ganti domain bila berbeda):
-   - `curl https://laundryku-api.onrender.com/up` → 200
-   - `curl https://laundryku-api.onrender.com/api/public/catalog` → JSON katalog berisi outlet & layanan
-   - `curl https://laundryku-api.onrender.com/api/public/track/LK-CUCI8A2K` → tahap Setrika & Lipat
+   - `curl https://laundryku-api-bvox.onrender.com/up` → 200
+   - `curl https://laundryku-api-bvox.onrender.com/api/public/catalog` → JSON katalog berisi outlet & layanan
+   - `curl https://laundryku-api-bvox.onrender.com/api/public/track/LK-CUCI8A2K` → tahap Setrika & Lipat
    - Login admin dari frontend; ubah tahap order contoh; lacak publik berubah.
    - Timing login: ukur respons email terdaftar vs tidak terdaftar (keduanya
      harus sama-sama ±sebanding, bukan yang tidak terdaftar jauh lebih cepat).
@@ -61,7 +61,7 @@ Render free tidak punya scheduler persisten. Sweep dipicu GitHub Actions:
    `.github/workflows/sweep.yml` lewat GitHub web.
 2. Settings → Secrets and variables → Actions, isi:
    - `SCHEDULER_SECRET` — sama persis dengan env Render
-   - `LAUNDRYKU_API_URL` — mis. `https://laundryku-api.onrender.com`
+   - `LAUNDRYKU_API_URL` — mis. `https://laundryku-api-bvox.onrender.com`
 3. Workflow berjalan tiap jam dan bisa dipicu manual (workflow_dispatch).
    Permintaan jemput `menunggu` berumur > 48 jam menjadi `kedaluwarsa`.
 
