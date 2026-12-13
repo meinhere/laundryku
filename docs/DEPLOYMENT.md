@@ -21,7 +21,8 @@ PostgreSQL di Neon, frontend di Vercel. Ikuti berurutan. Untuk server klien
    - `APP_KEY` — buat lokal: `php artisan key:generate --show`
    - `APP_URL` — `https://laundryku-api.onrender.com` (setelah service jadi)
    - `FRONTEND_URL` — domain Vercel, mis. `https://laundryku.vercel.app`
-   - `DATABASE_URL` — string DIRECT Neon dari langkah 1
+   - `DATABASE_URL` — string DIRECT Neon dari langkah 1 (config pgsql
+     membaca `DATABASE_URL` langsung; dijaga test `DeployConfigTest`)
    - `ADMIN_PASSWORD` — kata sandi admin demo, min. 12 karakter, jangan dibagikan
    - `SCHEDULER_SECRET` — ter-generate otomatis; salin nilainya untuk GitHub Secret
 3. `SEED_DEMO=true` hanya untuk deploy pertama. Setelah data demo masuk dan
