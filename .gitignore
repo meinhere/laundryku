@@ -1,0 +1,40 @@
+# Dependensi
+backend/vendor/
+frontend/node_modules/
+
+# Lingkungan & rahasia
+backend/.env
+frontend/.env
+*.env
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+
+# Database lokal
+backend/database/*.sqlite
+backend/database/*.sqlite-*
+
+# Build & cache
+frontend/dist/
+backend/bootstrap/cache/*.php
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/logs/*.log
+backend/.phpunit.result.cache
+backend/phpunit.xml.bak
+
+# Biner (repo harus murni teks untuk snapshot push)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.mp4
+*.zip
+*.tar.gz
+
+# Editor & OS
+.vscode/
+.idea/
+.DS_Store
