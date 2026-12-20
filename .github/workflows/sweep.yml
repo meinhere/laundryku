@@ -1,72 +1,60 @@
 name: Sweep permintaan jemput kedaluwarsa
 
-# Render free tidak punya scheduler persisten, jadi sweep dipicu dari
-# GitHub Actions tiap jam. Catatan jujur:
+# Render free tidak punya scheduler persisten, jadi sweep permintaan
+# jemput kedaluwarsa dipicu dari GitHub Actions tiap 5 menit.
+# Catatan jujur:
 # - Cron GitHub Actions bisa terlambat/dihilangkan saat beban tinggi
-#   (teramati: hanya ±2-4 run/hari yang benar-benar jalan).
+#   (teramati: hanya ±4-6 run/hari yang benar-benar jalan).
 # - Workflow terjadwal dinonaktifkan otomatis bila repo 60 hari tanpa
 #   aktivitas; buka tab Actions dan aktifkan lagi bila berhenti.
-# Keterlambatan tidak fatal: permintaan "menunggu" yang kedaluwarsa hanya
-# menunggu sweep berikutnya untuk berubah status; kapasitas slot dihitung
-# dari status aktif sehingga permintaan basi tetap memakan slot sampai
-# sweep berjalan — karena itu jadwal per jam (bukan harian) dipilih.
+# Keterlambatan tidak fatal untuk demo: halaman publik tetap tampil
+# dari API yang sama, dan permintaan jemput kedaluwarsa dibersihkan
+# pada sweep berikutnya yang berhasil.
 #
 # Secrets yang wajib diisi (Settings -> Secrets and variables -> Actions):
-# - SCHEDULER_SECRET: sama persis dengan env SCHEDULER_SECRET di Render
+# - SCHEDULER_SECRET : sama persis dengan env SCHEDULER_SECRET di Render
 # - LAUNDRYKU_API_URL: mis. https://laundryku-api-bvox.onrender.com
 #
 # Riwayat perbaikan:
-# - 2026-12-17: disamakan dengan perbaikan ArenaKu (pemanasan /up +
-#   retry lebih sabar + cetak kode HTTP). Run manual #11 hijau.
-# - 2026-12-19 dini hari: run #16 (01.45 WIB), #17 (05.41 WIB), dan
-#   #18 (08.58 WIB) gagal, semuanya ±4m37s — pola durasi yang cocok
-#   dengan kedua langkah menghabiskan seluruh retry menghadapi respons
-#   5xx cepat beruntun (403 akan gagal <1 menit, timeout akan jauh
-#   lebih lama). Backend terbukti sehat pukul 09.06 WIB hari yang sama,
-#   jadi ini gangguan sesaat di sisi Render yang lebih lama dari
-#   kesabaran versi lama. Versi ini: pemanasan berupa loop eksplisit
-#   sampai /up benar-benar 200 (maks ±12 menit, kode HTTP tiap
-#   percobaan tercetak), sweep dengan retry lebih banyak, dan timeout
-#   job diperpanjang. Total kesabaran menghadapi 5xx cepat ≈ 10 menit.
+# - 2026-12-17: workflow diperkeras (pemanasan /up + retry sabar +
+#   cetak kode HTTP); run manual #11 hijau setelah env diperbaiki.
+# - 2026-12-19 dini hari: run #16-#18 gagal lagi (5xx cepat
+#   beruntun). v2: loop /up eksplisit + retry sweep lebih banyak.
+#   Run manual #20 hijau, run terjadwal #22 (01.15 WIB) hijau.
+# - 2026-12-20 dini hari: v2 GAGAL ujian semalaman. Run terjadwal
+#   #21 (Sabtu 21.00 WIB) dan #23 (04.59 WIB) merah, #22 (01.15
+#   WIB) dan #24 (07.46 WIB) hijau; dari durasi step terbaca kedua langkah
+#   menghabiskan seluruh retry menghadapi 5xx cepat selama
+#   ±10 menit penuh (timeout akan jauh lebih lama, 403 akan gagal
+#   <1 menit). Run #22 yang hijau membuktikan secret cocok — ini
+#   gangguan Render >10 menit, bukan konfigurasi. Backend sehat
+#   lagi pukul 07.47 dan 08.1x WIB hari yang sama (cold start
+#   25,3 dtk, lalu 1,0 dtk saat hangat). v3 ini mengubah strategi:
+#   1. Satu loop gabungan: POST sweep langsung (POST juga membangunkan
+#      instance), ±17 menit, kode HTTP + cuplikan body tiap percobaan.
+#   2. 403 dan 4xx lain tetap GAGAL KERAS seketika (kesalahan nyata).
+#   3. 5xx/000 yang bertahan sampai loop habis menjadi PERINGATAN
+#      (exit 0 + ::warning:: + ringkasan step), bukan run merah,
+#      agar gangguan Render sesaat tidak jadi alarm palsu. Bila
+#      klien berbayar pindah ke hosting berbayar, kembalikan
+#      exit 1 pada cabang 5xx agar outage sungguhan tetap merah.
+#   4. Concurrency group mencegah run panjang bertumpuk.
 
 on:
   schedule:
-    - cron: "7 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
+
+concurrency:
+  group: sweep
+  cancel-in-progress: false
 
 jobs:
   sweep:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Bangunkan backend (tunggu /up 200)
-        env:
-          LAUNDRYKU_API_URL: ${{ secrets.LAUNDRYKU_API_URL }}
-        run: |
-          if [ -z "$LAUNDRYKU_API_URL" ]; then
-            echo "Secret LAUNDRYKU_API_URL belum diisi." >&2
-            exit 1
-          fi
-          # /up tidak butuh secret. Loop eksplisit: cetak kode HTTP tiap
-          # percobaan agar log menunjukkan persis berapa lama backend
-          # bangun dan kode apa yang dikembalikan edge Render.
-          code="000"
-          for i in $(seq 1 18); do
-            code=$(curl -sS --max-time 20 -o /tmp/up-body.txt -w "%{http_code}" \
-              "$LAUNDRYKU_API_URL/up" 2>/tmp/up-err.txt) || code="000"
-            echo "Percobaan $i: HTTP $code"
-            if [ "$code" = "200" ]; then
-              echo "Backend bangun."
-              break
-            fi
-            sleep 20
-          done
-          if [ "$code" != "200" ]; then
-            echo "Backend belum menjawab 200 setelah 18 percobaan; tetap coba sweep." >&2
-            cat /tmp/up-err.txt 2>/dev/null; echo
-          fi
-
-      - name: Panggil endpoint sweep
+      - name: Sweep permintaan jemput kedaluwarsa (loop sabar ±17 menit)
         env:
           SCHEDULER_SECRET: ${{ secrets.SCHEDULER_SECRET }}
           LAUNDRYKU_API_URL: ${{ secrets.LAUNDRYKU_API_URL }}
@@ -75,23 +63,42 @@ jobs:
             echo "Secrets SCHEDULER_SECRET / LAUNDRYKU_API_URL belum diisi." >&2
             exit 1
           fi
-          # Cetak kode HTTP + body ke log supaya kegagalan terbaca jelas:
-          # 403 = secret tidak cocok, 5xx = backend/Render bermasalah.
-          # --retry hanya untuk error jaringan/5xx (tanpa --retry-all-errors
-          # agar 403 langsung gagal cepat dan jelas).
-          code=$(curl -sS --max-time 30 --retry 10 --retry-delay 20 \
-            --retry-connrefused \
-            -o /tmp/sweep-body.json -w "%{http_code}" \
-            -X POST "$LAUNDRYKU_API_URL/api/internal/sweep-expired" \
-            -H "X-Scheduler-Secret: $SCHEDULER_SECRET" \
-            -H "Accept: application/json") || code="000"
-          echo "HTTP $code"
-          cat /tmp/sweep-body.json 2>/dev/null; echo
-          if [ "$code" = "403" ]; then
-            echo "Secret ditolak backend (403). Samakan SCHEDULER_SECRET di GitHub Actions secrets dengan env di Render." >&2
-            exit 1
-          fi
-          case "$code" in
-            2*) echo "Sweep berhasil." ;;
-            *) echo "Sweep gagal dengan HTTP $code." >&2; exit 1 ;;
-          esac
+          attempts="${SWEEP_ATTEMPTS:-32}"
+          delay="${SWEEP_DELAY:-30}"
+          code="000"
+          for i in $(seq 1 "$attempts"); do
+            code=$(curl -sS --max-time 25 \
+              -o /tmp/sweep-body.txt -w "%{http_code}" \
+              -X POST "$LAUNDRYKU_API_URL/api/internal/sweep-expired" \
+              -H "X-Scheduler-Secret: $SCHEDULER_SECRET" \
+              -H "Accept: application/json" 2>/tmp/sweep-err.txt) || code="000"
+            echo "Percobaan $i/$attempts: HTTP $code"
+            head -c 300 /tmp/sweep-body.txt 2>/dev/null; echo
+            case "$code" in
+              2*)
+                echo "Sweep berhasil pada percobaan $i."
+                echo "### Sweep berhasil (percobaan $i, HTTP $code)" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+                ;;
+              403)
+                echo "Secret ditolak backend (403). Samakan SCHEDULER_SECRET di GitHub Actions secrets dengan env di Render." >&2
+                exit 1
+                ;;
+              4*)
+                echo "Sweep ditolak HTTP $code (kesalahan rute/permintaan, retry tidak membantu)." >&2
+                exit 1
+                ;;
+            esac
+            if [ "$i" -lt "$attempts" ]; then sleep "$delay"; fi
+          done
+          echo "Backend belum menjawab 2xx setelah $attempts percobaan (terakhir HTTP $code)."
+          echo "Diagnostik /up:"
+          curl -sS --max-time 25 -o /tmp/up-body.txt -w "HTTP %{http_code}\n" \
+            "$LAUNDRYKU_API_URL/up" 2>&1 || true
+          head -c 300 /tmp/up-body.txt 2>/dev/null; echo
+          echo "::warning title=Sweep tertunda::Backend Render menjawab 5xx/000 selama ±17 menit (terakhir HTTP $code). Periksa Render bila pola ini berlanjut lebih dari sehari."
+          {
+            echo "### Sweep tertunda (peringatan, bukan kegagalan)"
+            echo "Backend menjawab 5xx/000 selama $attempts percobaan (terakhir HTTP $code)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
