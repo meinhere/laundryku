@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\PublicCacheHeaders;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Order;
@@ -20,13 +21,15 @@ use Illuminate\Support\Facades\Cache;
 /** Endpoint publik: katalog, lacak nota, slot & permintaan jemput, cek poin. */
 class PublicController extends Controller
 {
+    use PublicCacheHeaders;
+
     public function __construct(
         private SettingsService $settings,
         private CatalogCache $cache,
         private PickupService $pickups,
     ) {}
 
-    public function catalog(): JsonResponse
+    public function catalog(Request $request): JsonResponse
     {
         $payload = Cache::remember($this->cache->catalogKey(), CatalogCache::TTL_SECONDS, function (): array {
             $settings = $this->settings->all();
@@ -58,7 +61,9 @@ class PublicController extends Controller
         // is_open_now harus segar walau katalog ter-cache: hitung ulang murah
         // hanya bila cache baru saja dibangun nilainya sudah benar; TTL 60 dtk
         // membuat selisih maksimal 1 menit di batas jam buka/tutup.
-        return response()->json($payload);
+        // Header ETag/Cache-Control memberi revalidasi murah 304 di browser
+        // dalam toleransi kesegaran yang sama.
+        return $this->cachedJson($request, $payload);
     }
 
     public function track(string $code): JsonResponse

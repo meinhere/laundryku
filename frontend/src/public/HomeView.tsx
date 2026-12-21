@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight, Clock, Gift, MapPin, MessageCircle, PackageSearch,
@@ -7,10 +8,9 @@ import { ApiError, api, formatJam, formatQty, rupiah } from '../api'
 import { OpenBadge, SectionTitle, SkeletonCard } from '../ui'
 import type { PublicRoute } from '../routes'
 
-function CatalogSkeleton() {
+function CatalogSectionsSkeleton({ waking }: { waking: boolean }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10" aria-busy="true">
-      <SkeletonCard className="mb-8 h-64 w-full" />
+    <div aria-busy="true">
       <SkeletonCard className="mb-3 h-8 w-56" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => <SkeletonCard key={i} className="h-36 w-full" />)}
@@ -19,40 +19,43 @@ function CatalogSkeleton() {
       <div className="grid gap-4 sm:grid-cols-2">
         {[0, 1].map((i) => <SkeletonCard key={i} className="h-32 w-full" />)}
       </div>
+      {waking && (
+        <p className="mt-4 flex items-center gap-2 font-mono text-xs text-ink/60" aria-live="polite">
+          <Clock size={14} className="shrink-0" /> Server sedang bangun, katalog dimuat sebentar lagi…
+        </p>
+      )}
     </div>
   )
+}
+
+function StatSkeleton() {
+  return <span className="skeleton inline-block h-9 w-16 rounded-md align-middle" aria-hidden="true" />
 }
 
 export default function HomeView({ onNavigate }: { onNavigate: (v: PublicRoute) => void }) {
   const catalogQuery = useQuery({ queryKey: ['catalog'], queryFn: api.catalog })
 
-  if (catalogQuery.isLoading) return <CatalogSkeleton />
-
-  if (catalogQuery.isError) {
-    const err = catalogQuery.error as ApiError
-    return (
-      <div className="mx-auto max-w-6xl px-4 py-16">
-        <div className="lk-card mx-auto max-w-md p-6 text-center">
-          <TriangleAlert className="mx-auto mb-3 text-coral" size={36} />
-          <h2 className="font-display text-xl font-extrabold uppercase">Katalog belum bisa dimuat</h2>
-          <p className="mt-2 text-sm text-ink/70">{err.message}</p>
-          {err.isNetwork && (
-            <p className="mt-2 text-sm font-semibold text-ink/80">
-              Server demo mungkin sedang bangun, tunggu beberapa detik lalu coba lagi.
-            </p>
-          )}
-          <button className="lk-btn lk-btn-mint mt-4" onClick={() => catalogQuery.refetch()}>
-            <RotateCcw size={16} /> Coba lagi
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  const { settings, outlets, services } = catalogQuery.data!
+  // Hero tampil seketika dari fallback; angka katalog menyusul tanpa
+  // menahan heading, CTA, dan struktur halaman saat server bangun.
+  const ready = catalogQuery.data !== undefined
+  const settings = catalogQuery.data?.settings
+  const outlets = catalogQuery.data?.outlets ?? []
+  const services = catalogQuery.data?.services ?? []
   const openCount = outlets.filter((o) => o.is_open_now).length
   const minPrice = services.length ? Math.min(...services.map((s) => s.price)) : null
-  const waDigits = settings.whatsapp.replace(/\D/g, '')
+  const waDigits = (settings?.whatsapp ?? '').replace(/\D/g, '')
+
+  const [waking, setWaking] = useState(false)
+  const [wasPending, setWasPending] = useState(catalogQuery.isPending)
+  if (catalogQuery.isPending !== wasPending) {
+    setWasPending(catalogQuery.isPending)
+    if (!catalogQuery.isPending) setWaking(false)
+  }
+  useEffect(() => {
+    if (!catalogQuery.isPending) return
+    const t = window.setTimeout(() => setWaking(true), 3000)
+    return () => window.clearTimeout(t)
+  }, [catalogQuery.isPending])
 
   return (
     <>
@@ -66,7 +69,7 @@ export default function HomeView({ onNavigate }: { onNavigate: (v: PublicRoute) 
             className="animate-rise mt-3 max-w-3xl font-display text-5xl leading-[0.95] font-black tracking-tight uppercase sm:text-7xl"
             style={{ animationDelay: '80ms' }}
           >
-            {settings.business_name}
+            {settings?.business_name ?? 'LaundryKu'}
           </h1>
           <p className="animate-rise mt-4 max-w-xl text-base leading-relaxed text-paper/85 sm:text-lg" style={{ animationDelay: '160ms' }}>
             Titip cucian, pantau tahapnya dari kode nota, dan minta jemput tanpa antre di outlet.
@@ -75,15 +78,15 @@ export default function HomeView({ onNavigate }: { onNavigate: (v: PublicRoute) 
 
           <dl className="animate-rise mt-10 flex flex-wrap gap-x-10 gap-y-6" style={{ animationDelay: '240ms' }}>
             <div className="border-l-2 border-mint pl-3">
-              <dd className="font-mono text-3xl font-bold text-mint sm:text-4xl">{openCount}/{outlets.length}</dd>
+              <dd className="font-mono text-3xl font-bold text-mint sm:text-4xl">{ready ? `${openCount}/${outlets.length}` : <StatSkeleton />}</dd>
               <dt className="mt-1 text-[11px] font-bold tracking-[0.14em] text-paper/70 uppercase">Outlet sedang buka</dt>
             </div>
             <div className="border-l-2 border-mint pl-3">
-              <dd className="font-mono text-3xl font-bold text-mint sm:text-4xl">{minPrice !== null ? rupiah(minPrice) : '—'}</dd>
+              <dd className="font-mono text-3xl font-bold text-mint sm:text-4xl">{ready ? (minPrice !== null ? rupiah(minPrice) : '—') : <StatSkeleton />}</dd>
               <dt className="mt-1 text-[11px] font-bold tracking-[0.14em] text-paper/70 uppercase">Harga mulai dari</dt>
             </div>
             <div className="border-l-2 border-mint pl-3">
-              <dd className="font-mono text-3xl font-bold text-mint sm:text-4xl">{settings.points_per_kg} poin</dd>
+              <dd className="font-mono text-3xl font-bold text-mint sm:text-4xl">{ready ? `${settings!.points_per_kg} poin` : <StatSkeleton />}</dd>
               <dt className="mt-1 text-[11px] font-bold tracking-[0.14em] text-paper/70 uppercase">Per kg selesai</dt>
             </div>
           </dl>
@@ -100,6 +103,24 @@ export default function HomeView({ onNavigate }: { onNavigate: (v: PublicRoute) 
       </section>
 
       <div className="mx-auto max-w-6xl px-4 py-10">
+        {catalogQuery.isPending ? (
+          <CatalogSectionsSkeleton waking={waking} />
+        ) : catalogQuery.isError ? (
+          <div className="lk-card mx-auto max-w-md p-6 text-center">
+            <TriangleAlert className="mx-auto mb-3 text-coral" size={36} />
+            <h2 className="font-display text-xl font-extrabold uppercase">Katalog belum bisa dimuat</h2>
+            <p className="mt-2 text-sm text-ink/70">{(catalogQuery.error as ApiError).message}</p>
+            {(catalogQuery.error as ApiError).isNetwork && (
+              <p className="mt-2 text-sm font-semibold text-ink/80">
+                Server demo mungkin sedang bangun, tunggu beberapa detik lalu coba lagi.
+              </p>
+            )}
+            <button className="lk-btn lk-btn-mint mt-4" onClick={() => catalogQuery.refetch()}>
+              <RotateCcw size={16} /> Coba lagi
+            </button>
+          </div>
+        ) : (
+          <>
         {/* ---------- LAYANAN ---------- */}
         <section aria-label="Layanan">
           <SectionTitle no="01" title="Layanan & Harga" />
@@ -144,17 +165,17 @@ export default function HomeView({ onNavigate }: { onNavigate: (v: PublicRoute) 
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <div className="lk-card-flat p-4">
               <p className="lk-label">Ongkos antar</p>
-              <p className="mt-1 font-mono text-lg font-bold">{rupiah(settings.delivery_fee)}</p>
-              <p className="text-xs text-ink/60">Gratis untuk layanan kg mulai {formatQty(settings.free_delivery_min_kg, 'kg')}.</p>
+              <p className="mt-1 font-mono text-lg font-bold">{rupiah(settings!.delivery_fee)}</p>
+              <p className="text-xs text-ink/60">Gratis untuk layanan kg mulai {formatQty(settings!.free_delivery_min_kg, 'kg')}.</p>
             </div>
             <div className="lk-card-flat p-4">
               <p className="lk-label">Poin loyalti</p>
-              <p className="mt-1 font-mono text-lg font-bold">{settings.points_per_kg} poin/kg</p>
+              <p className="mt-1 font-mono text-lg font-bold">{settings!.points_per_kg} poin/kg</p>
               <p className="text-xs text-ink/60">Dihitung dari kg utuh setiap order kg selesai.</p>
             </div>
             <div className="lk-card-flat p-4">
               <p className="lk-label">Tukar poin</p>
-              <p className="mt-1 font-mono text-lg font-bold">{settings.redeem_points} poin → {formatQty(settings.redeem_kg, 'kg')}</p>
+              <p className="mt-1 font-mono text-lg font-bold">{settings!.redeem_points} poin → {formatQty(settings!.redeem_kg, 'kg')}</p>
               <p className="text-xs text-ink/60">Diskon sebesar harga layanan acuan tukar.</p>
             </div>
           </div>
@@ -210,6 +231,9 @@ export default function HomeView({ onNavigate }: { onNavigate: (v: PublicRoute) 
           )}
         </section>
 
+          </>
+        )}
+
         {/* ---------- CARA KERJA ---------- */}
         <section className="mt-14" aria-label="Cara kerja">
           <SectionTitle no="03" title="Cara Kerjanya" />
@@ -225,7 +249,9 @@ export default function HomeView({ onNavigate }: { onNavigate: (v: PublicRoute) 
               },
               {
                 no: '03', title: 'Kumpulkan poin',
-                body: `Order kg yang selesai memberi ${settings.points_per_kg} poin per kg utuh. Kumpulkan ${settings.redeem_points} poin untuk menukar ${formatQty(settings.redeem_kg, 'kg')} gratis.`,
+                body: ready
+                  ? `Order kg yang selesai memberi ${settings!.points_per_kg} poin per kg utuh. Kumpulkan ${settings!.redeem_points} poin untuk menukar ${formatQty(settings!.redeem_kg, 'kg')} gratis.`
+                  : 'Order kg yang selesai memberi poin per kg utuh. Kumpulkan poinnya untuk menukar gratis cuci.',
               },
             ].map((step) => (
               <div key={step.no} className="border-t-2 border-ink pt-4">
