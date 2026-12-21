@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Gift, Home, MapPin, MessageCircle, PackageSearch, ShieldCheck, Truck,
 } from 'lucide-react'
-import { api } from './api'
+import { api, jedaRetrySabar, retrySabar } from './api'
 import { ToastProvider } from './ui'
 import type { PublicRoute } from './routes'
 import HomeView from './public/HomeView'
@@ -35,7 +35,7 @@ const PUBLIC_NAV: { key: PublicRoute; label: string; short: string; icon: Compon
 
 function AppShell() {
   const [tab, setTab] = useState<TopTab>('beranda')
-  const catalogQuery = useQuery({ queryKey: ['catalog'], queryFn: api.catalog })
+  const catalogQuery = useQuery({ queryKey: ['catalog'], queryFn: api.catalog, retry: retrySabar, retryDelay: jedaRetrySabar })
 
   const businessName = catalogQuery.data?.settings.business_name ?? 'LaundryKu'
   const waDigits = (catalogQuery.data?.settings.whatsapp ?? '').replace(/\D/g, '')

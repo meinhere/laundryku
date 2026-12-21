@@ -167,6 +167,20 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Retry sabar untuk query publik pertama (katalog): backend Render free
+ * tidur setelah ±15 menit dan bangun dalam 25–60 detik, kadang dengan 502
+ * cepat di tengah jalan. Retry bawaan menyerah sebelum server bangun dan
+ * pengunjung pertama melihat error (pola teramati live di ArenaKu
+ * 2026-12-21). Kegagalan sementara (jaringan atau 5xx) dicoba ulang sampai
+ * ±1 menit; error 4xx tidak diulang.
+ */
+export function retrySabar(failureCount: number, error: unknown): boolean {
+  const sementara = error instanceof ApiError ? (error.isNetwork || error.status >= 500) : true
+  return sementara && failureCount < 12
+}
+export const jedaRetrySabar = (attempt: number) => Math.min(1000 * 2 ** attempt, 5000)
+
 /** Label Bahasa Indonesia untuk nama field dari backend. */
 const FIELD_LABELS: Record<string, string> = {
   customer_name: 'Nama pelanggan', whatsapp: 'Nomor WhatsApp', customer_wa: 'Nomor WhatsApp',

@@ -191,7 +191,7 @@ export default function PickupsView({ onOpenOrder }: { onOpenOrder: (id: number)
         </label>
         <label className="flex flex-col gap-1">
           <span className="lk-label">Tanggal jemput</span>
-          <input type="date" className="lk-input" value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} />
+          <input type="date" lang="id-ID" className="lk-input" value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} />
         </label>
       </div>
 

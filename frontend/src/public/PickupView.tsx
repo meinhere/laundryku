@@ -247,6 +247,7 @@ export default function PickupView() {
                 <span className="lk-label">Tanggal jemput</span>
                 <input
                   type="date"
+                  lang="id-ID"
                   className="lk-input"
                   value={date}
                   min={today}
@@ -257,7 +258,9 @@ export default function PickupView() {
                 {errors.date ? (
                   <span className="text-xs font-semibold text-coral">{errors.date}</span>
                 ) : (
-                  <span className="text-xs text-ink/55">Maksimal 14 hari dari hari ini.</span>
+                  <span className="text-xs text-ink/55">
+                    {date ? `${formatTanggalKalender(date)} · Maksimal 14 hari dari hari ini.` : 'Maksimal 14 hari dari hari ini.'}
+                  </span>
                 )}
               </label>
             </div>
